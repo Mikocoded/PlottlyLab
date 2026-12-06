@@ -1,47 +1,60 @@
 import numpy as np
-import scipy as sp
 import pandas as pd
+from scipy.optimize import curve_fit
+import matplotlib.pyplot as plt
 
-def f1(x):
-    return x*x
+def f0(x, a, b):
+    return a * x + b
 
-file_name = input('Place for files name')
+def f1(x, a, b, c):
+    return a * np.exp(b * x) + c
 
-x = np.array(pd.read_csv(file_name, usecols=[1]))
-y = np.array(pd.read_csv(file_name, usecols=[3]))
-h = 0.01
+def f2(x, a, b, c):
+    return a * x**2 + b * x + c
 
+def f3(x, a, b):
+    return a * np.log(x) + b
 
-n = np.size(x)
+def f4(x, a, b):
+    return a / x + b
 
-m = np.zeros(n)
+def f5(x, a, b):
+    return a / (x**2) + b
 
-m[0][0] = 1.0
-m[n-1][n-1] = 1.0
+funcs = {
+    '0': (f0, ['a', 'b']),
+    '1': (f1, ['a', 'b', 'c']),
+    '2': (f2, ['a', 'b', 'c']),
+    '3': (f3, ['a', 'b']),
+    '4': (f4, ['a', 'b']),
+    '5': (f5, ['a', 'b']),
+}
 
-eqm = np.zeros(n)
+file_name = input('Place for files name: \n')
+enter_xlabel = input('Enter x label: \n')
+enter_ylabel = input('Enter y label: \n')
+choice = input('0-linear, 1-exp, 2-square, 3-log, 4-1/x, 5-1/x^2: ').strip()
 
-eqm[0] = 0.0
-eqm[n-1] = 0.0
+func, param_names = funcs[choice]
+p0 = [float(input(f'Enter start point of parameter {name}: ')) for name in param_names]
 
-beta = m[0][0]
-rho = m[0]
+df = pd.read_csv(file_name)
+x = df.iloc[:, 0].to_numpy()
+xerr = df.iloc[:, 1].to_numpy()
+y = df.iloc[:, 2].to_numpy()
+yerr = df.iloc[:, 3].to_numpy()
 
-for i in n:
-    m[i][i] = 4.0*h
-    m[i][i-1] = h
-    m[i][i+1] = h
-    eqm[i] = 6.0/h*(y[i+1]- 2*y[i]+ y[i-1])
+popt, pcov = curve_fit(func, x, y, p0=p0, sigma=yerr, absolute_sigma=True, maxfev=10000)
+perr = np.sqrt(np.diag(pcov))
 
-    beta[i] = m[i][i] - (m[i][i-1]/beta[i-1])* m[i-1][i]
-    rho[i] = eqm[i] - m[i][i-1]/beta[i-1]*rho(i-1)
+for name, val, err in zip(param_names, popt, perr):
+    print(f"{name} = {val:.6g} +- {err:.6g}")
 
-pb = np.array(n)
+x_fit = np.linspace(x.min(), x.max(), 300)
 
-pb[n-1] = rho[n-1]/beta[n-1]
-
-    
-
-
-
-
+plt.errorbar(x, y, xerr=xerr, yerr=yerr, fmt='o')
+plt.plot(x_fit, func(x_fit, *popt))
+plt.xlabel(enter_xlabel)
+plt.ylabel(enter_ylabel)
+plt.grid(True)
+plt.show()
